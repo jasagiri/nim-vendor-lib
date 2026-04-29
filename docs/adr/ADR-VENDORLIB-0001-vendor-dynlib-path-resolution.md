@@ -1,4 +1,5 @@
-# ADR-0001: Vendor Dynamic Library Path Resolution
+# ADR-VENDORLIB-0001: Vendor Dynamic Library Path Resolution
+**ADR ID**: ADR-VENDORLIB-0001
 
 ## Status
 Accepted

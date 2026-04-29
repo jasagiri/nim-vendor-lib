@@ -130,9 +130,9 @@ install_name_tool -id @rpath/libggml.0.dylib libggml.0.dylib
 patchelf --set-rpath '$ORIGIN' libqwen3tts.so
 ```
 
-See [ADR-0002](docs/adr/0002-transitive-dependency-scope.md) for the full rationale.
+See [ADR-VENDORLIB-0002](docs/adr/ADR-VENDORLIB-0002-transitive-dependency-scope.md) for the full rationale.
 
 ## Design decisions
 
-- [ADR-0001: Vendor Dynamic Library Path Resolution](docs/adr/0001-vendor-dynlib-path-resolution.md)
-- [ADR-0002: Transitive Dependency Scope](docs/adr/0002-transitive-dependency-scope.md)
+- [ADR-VENDORLIB-0001: Vendor Dynamic Library Path Resolution](docs/adr/ADR-VENDORLIB-0001-vendor-dynlib-path-resolution.md)
+- [ADR-VENDORLIB-0002: Transitive Dependency Scope](docs/adr/ADR-VENDORLIB-0002-transitive-dependency-scope.md)

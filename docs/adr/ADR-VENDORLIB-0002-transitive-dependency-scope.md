@@ -1,4 +1,5 @@
-# ADR-0002: Transitive Dependency Resolution is Out of Scope
+# ADR-VENDORLIB-0002: Transitive Dependency Resolution is Out of Scope
+**ADR ID**: ADR-VENDORLIB-0002
 
 ## Status
 Accepted
@@ -69,7 +70,7 @@ patchelf --set-rpath '$ORIGIN' libqwen3tts.so
 - トラブルシューティングに `otool -L` / `readelf -d` の知識が必要
 
 ## References
-- ADR-0001: Vendor Dynamic Library Path Resolution
+- ADR-VENDORLIB-0001: Vendor Dynamic Library Path Resolution
 - [Nim RFC #58: Change dynlib handling on Linux](https://github.com/nim-lang/RFCs/issues/58)
 - macOS `install_name_tool(1)` manpage
 - Linux `patchelf` -- https://github.com/NixOS/patchelf
