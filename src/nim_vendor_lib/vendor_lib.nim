@@ -10,9 +10,14 @@
 ## Windows does not need "./" — LoadLibrary searches CWD by default,
 ## and DLL names follow the convention of no "lib" prefix.
 ##
+## An absolute `vendorDir` is used verbatim (ADR-VENDORLIB-0003): binaries
+## installed outside the project tree (e.g. ~/.local/bin) cannot rely on CWD.
+##
 ## For transitive dependencies (e.g., libqwen3tts -> libggml),
 ## the vendor dylibs should have `@loader_path` in their LC_RPATH
 ## so they find siblings in the same directory.
+
+import std/os
 
 proc vendorDynlib*(baseName: string,
                    vendorDir: string = "vendor/lib",
@@ -23,20 +28,23 @@ proc vendorDynlib*(baseName: string,
   ## `baseName` is the library name without "lib" prefix or extension
   ## (e.g., "qwen3tts" for libqwen3tts.dylib).
   ##
-  ## `vendorDir` is the vendor directory relative to CWD (default: "vendor/lib").
+  ## `vendorDir` is the vendor directory relative to CWD (default: "vendor/lib"),
+  ## or an absolute directory.
   ##
   ## `subdir` is an optional subdirectory within vendorDir.
   let dir =
     if subdir.len > 0: vendorDir & "/" & subdir
     else: vendorDir
+  # "./" only makes a relative dir explicit to dlopen; it would corrupt an absolute one.
+  let prefix = if isAbsolute(vendorDir): "" else: "./"
   when defined(windows):
     # Windows: no "./" prefix (LoadLibrary searches CWD by default),
     # no "lib" prefix (Windows convention).
     result = dir & "/" & baseName & ".dll"
   elif defined(macosx):
-    result = "./" & dir & "/lib" & baseName & ".dylib"
+    result = prefix & dir & "/lib" & baseName & ".dylib"
   else: # Linux
-    result = "./" & dir & "/lib" & baseName & ".so"
+    result = prefix & dir & "/lib" & baseName & ".so"
 
 proc systemDynlib*(baseName: string,
                    macosPath: string = "",

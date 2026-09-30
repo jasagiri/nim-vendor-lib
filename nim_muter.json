@@ -1,0 +1,11 @@
+{
+  "sources": ["src/nim_vendor_lib/vendor_lib.nim"],
+  "testCommand": "nim c -r --hints:off --warnings:off tests/test_vendor_lib.nim",
+  "mutators": ["AOR", "ROR", "LOR", "BLR", "SDL", "RVR", "LBR", "CVR"],
+  "parallelism": 0,
+  "timeoutMs": 0,
+  "minScore": 0.0,
+  "reports": ["console", "json"],
+  "outputDir": ".nim-muter",
+  "incremental": false
+}

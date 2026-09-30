@@ -49,6 +49,17 @@ const svLib = vendorDynlib("sensevoice", subdir = "sensevoice")
 # macOS: ./vendor/lib/sensevoice/libsensevoice.dylib
 ```
 
+### Absolute vendor directory (installed binaries)
+
+```nim
+const sudachiLibDir {.strdefine.} = "vendor/lib"
+const sudachiLib = vendorDynlib("sudachi_c", vendorDir = sudachiLibDir)
+# nim c -d:sudachiLibDir=/Users/me/.local/lib ...
+# macOS: /Users/me/.local/lib/libsudachi_c.dylib  (no "./" prefix, CWD-independent)
+```
+
+See ADR-VENDORLIB-0003.
+
 ### System libraries (non-vendored)
 
 ```nim
@@ -136,3 +147,4 @@ See [ADR-VENDORLIB-0002](docs/adr/ADR-VENDORLIB-0002-transitive-dependency-scope
 
 - [ADR-VENDORLIB-0001: Vendor Dynamic Library Path Resolution](docs/adr/ADR-VENDORLIB-0001-vendor-dynlib-path-resolution.md)
 - [ADR-VENDORLIB-0002: Transitive Dependency Scope](docs/adr/ADR-VENDORLIB-0002-transitive-dependency-scope.md)
+- [ADR-VENDORLIB-0003: Absolute vendorDir Is Used Verbatim](docs/adr/ADR-VENDORLIB-0003-absolute-vendor-dir.md)

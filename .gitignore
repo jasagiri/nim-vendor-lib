@@ -1,3 +1,4 @@
 .DS_Store
 nimcache/
 tests/test_vendor_lib
+.nim-muter/

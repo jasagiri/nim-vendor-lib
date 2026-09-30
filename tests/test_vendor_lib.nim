@@ -34,6 +34,39 @@ suite "vendorDynlib":
     const withoutSubdir = vendorDynlib("foo")
     check withEmpty == withoutSubdir
 
+  test "Given single-character subdir Then includes subdir in path":
+    const p = vendorDynlib("foo", subdir = "x")
+    when defined(windows):
+      check p == "vendor/lib/x/foo.dll"
+    elif defined(macosx):
+      check p == "./vendor/lib/x/libfoo.dylib"
+    else:
+      check p == "./vendor/lib/x/libfoo.so"
+
+  # SPEC: ADR-VENDORLIB-0003#1 (絶対パスの vendorDir は CWD 相対にしない)
+  test "Given absolute vendorDir Then path is used verbatim without ./ prefix":
+    when defined(windows):
+      const p = vendorDynlib("sudachi_c", vendorDir = "C:/opt/vendor/lib")
+      check p == "C:/opt/vendor/lib/sudachi_c.dll"
+    elif defined(macosx):
+      const p = vendorDynlib("sudachi_c", vendorDir = "/opt/vendor/lib")
+      check p == "/opt/vendor/lib/libsudachi_c.dylib"
+    else:
+      const p = vendorDynlib("sudachi_c", vendorDir = "/opt/vendor/lib")
+      check p == "/opt/vendor/lib/libsudachi_c.so"
+
+  # SPEC: ADR-VENDORLIB-0003#2 (絶対パスでも subdir は連結する)
+  test "Given absolute vendorDir and subdir Then subdir is appended":
+    when defined(windows):
+      const p = vendorDynlib("tts", vendorDir = "C:/opt/lib", subdir = "tts")
+      check p == "C:/opt/lib/tts/tts.dll"
+    elif defined(macosx):
+      const p = vendorDynlib("tts", vendorDir = "/opt/lib", subdir = "tts")
+      check p == "/opt/lib/tts/libtts.dylib"
+    else:
+      const p = vendorDynlib("tts", vendorDir = "/opt/lib", subdir = "tts")
+      check p == "/opt/lib/tts/libtts.so"
+
 suite "systemDynlib":
   test "Given base name Then produces platform default":
     const p = systemDynlib("cuda")
