@@ -2,7 +2,7 @@
 version       = "0.1.0"
 author        = "jasagiri"
 description   = "Vendor dynamic library path resolution for Nim FFI"
-license       = "MIT"
+license       = "Apache-2.0"
 srcDir        = "src"
 
 # Dependencies
