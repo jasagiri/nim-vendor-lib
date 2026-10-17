@@ -2,3 +2,8 @@
 nimcache/
 tests/test_vendor_lib
 .nim-muter/
+
+# Build outputs (ADR-KURA-0028)
+nimcache*/
+*.dSYM/
+/tests/test_vendor_lib_leaks
