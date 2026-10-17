@@ -7,3 +7,4 @@ tests/test_vendor_lib
 nimcache*/
 *.dSYM/
 /tests/test_vendor_lib_leaks
+/tests/test_vendor_lib_asan
