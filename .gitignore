@@ -1,10 +1,12 @@
 .DS_Store
 nimcache/
-tests/test_vendor_lib
+# Compiled tests: Nim writes extensionless executables next to the sources, so ignore by shape, not by name
+tests/**/test_*
+!tests/**/test_*.nim
+!tests/**/test_*/
+tests/**/*.dSYM/
 .nim-muter/
 
 # Build outputs (ADR-KURA-0028)
 nimcache*/
 *.dSYM/
-/tests/test_vendor_lib_leaks
-/tests/test_vendor_lib_asan
