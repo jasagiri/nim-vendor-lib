@@ -18,3 +18,8 @@
 | 59:33, 59:35 | `windowsName.len > 0` の ROR / CVR | 許容 (この環境で到達不能) | `when defined(windows)` 分岐。macOS ホストではコンパイルされず、テストから到達できない。Windows CI が無い限り殺せない |
 | 65:31, 65:33 | `linuxName.len > 0` の ROR / CVR | 許容 (この環境で到達不能) | 同上。Linux 分岐 |
 | 62:33 | `macosPath.len > 0` → `> 1` | 許容 | 境界は長さ 1 の `macosPath`。1 文字の絶対パス (`/`) はライブラリを指し得ないため、利用上意味のある入力が存在しない |
+
+## lazy_dynlib.nim (ADR-VENDORLIB-0004)
+
+- E テスト: `tests/test_lazy_dynlib.nim`
+- 未測定 (2026-11-07)
