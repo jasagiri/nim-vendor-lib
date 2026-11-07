@@ -18,8 +18,10 @@ template addVendorRpath*(vendorDir: string = "vendor/lib") =
     {.passL: "-Wl,-rpath,@executable_path/" & vendorDir.}
     {.passL: "-Wl,-rpath,@loader_path/" & vendorDir.}
   elif not defined(windows):
-    {.passL: "-Wl,-rpath,$ORIGIN/" & vendorDir.}
-    {.passL: "-Wl,-rpath,$ORIGIN/../" & vendorDir.}
+    # Single-quoted: Nim runs the link command through /bin/sh, which would
+    # otherwise expand $ORIGIN to nothing and leave "/vendor/lib".
+    {.passL: "'-Wl,-rpath,$ORIGIN/" & vendorDir & "'".}
+    {.passL: "'-Wl,-rpath,$ORIGIN/../" & vendorDir & "'".}
 
 template addVendorRpathAbsolute*(absDir: string) =
   ## Adds an absolute rpath entry. Use sparingly -- only for
