@@ -52,3 +52,7 @@ nim-cuda-compute の `ffi/loader.nim` は、同じ問題を手書きの関数の
 ## References
 - `tests/test_lazy_dynlib.nim` (`SPEC: ADR-VENDORLIB-0004#1`、`#2`、`#3`)
 - nim-cuda-compute `src/nim_cuda_compute/ffi/loader.nim` (同じ問題の、手書きの形)
+
+## 訂正 (2026-12-02)
+
+- Negative の「`open` は、最初の 1 回を、スレッドが手続きを呼び始める前に済ませること」は、ADR-VENDORLIB-0005 で要らなくなった (RC-5)。`open<名>` は、どのスレッドからでも同時に呼べ、`path` の式が gcsafe なら gcsafe である。

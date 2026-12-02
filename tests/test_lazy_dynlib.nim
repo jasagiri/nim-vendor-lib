@@ -1,6 +1,6 @@
 ## E tests for ADR-VENDORLIB-0004: a library bound with `lazyImport` is opened
 ## when the program asks for it, not when the program starts.
-import std/[unittest, os, osproc]
+import std/[unittest, os, osproc, typedthreads]
 import nim_vendor_lib/lazy_dynlib
 
 const libExt = when defined(macosx): ".dylib" elif defined(windows): ".dll" else: ".so"
@@ -26,6 +26,17 @@ var partialPath = ""
 proc present(a: cint): cint {.lazyImport: partial.}
 proc absent(a: cint): cint {.lazyImport: partial.}
 lazyDynlibOpen(partial, partialPath)
+
+# A path any thread can compute: open<Name> is gcsafe when its path is.
+proc threadedPath(): string = getEnv("LAZY_DYNLIB_THREADED")
+proc inc3(a: cint): cint {.lazyImport: threaded.}
+lazyDynlibOpen(threaded, threadedPath())
+
+var threadedAnswers: Channel[tuple[ok: bool, path: string, called: cint]]
+
+proc openAndCall() {.thread.} =
+  let opened = openThreaded()
+  threadedAnswers.send((ok: opened.ok, path: opened.path, called: (if opened.ok: inc3(4) else: 0)))
 
 suite "ADR-VENDORLIB-0004: open a library when it is asked for":
   test "Given a program that binds a library which does not exist, When it starts, Then it runs":
@@ -65,3 +76,20 @@ suite "ADR-VENDORLIB-0004: open a library when it is asked for":
     var stored: cint = 0
     check store(7, addr stored) == 1 and stored == 7
     check openArithmetic().ok
+
+suite "ADR-VENDORLIB-0005: open a library from any thread":
+  test "Given 8 threads, When each opens the same library at once and calls into it, Then every one gets ok, the same path and the call's value":
+    # SPEC: ADR-VENDORLIB-0005#1
+    let path = buildLibrary("threaded", "int inc3(int a) { return a + 3; }\n")
+    putEnv("LAZY_DYNLIB_THREADED", path)
+    threadedAnswers.open()
+    var threads: array[8, Thread[void]]
+    for t in threads.mitems: createThread(t, openAndCall)
+    joinThreads(threads)
+    for _ in 0 ..< threads.len:
+      let a = threadedAnswers.recv()
+      check a.ok
+      check a.path == path
+      check a.called == 7
+    threadedAnswers.close()
+    check openThreaded().ok and openThreaded().path == path

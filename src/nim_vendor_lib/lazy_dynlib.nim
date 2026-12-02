@@ -18,7 +18,7 @@
 ## callers do not change. It calls through a pointer that `open<Name>` fills;
 ## calling it before a successful open is a programming error (AssertionDefect).
 
-import std/[macros, macrocache, dynlib, strutils]
+import std/[macros, macrocache, dynlib, strutils, locks, atomics]
 
 type
   DynlibOpen* = object
@@ -81,9 +81,18 @@ macro lazyDynlibOpen*(library: untyped, path: untyped): untyped =
   ## `path` and binds every `lazyImport` of `library` declared before it.
   ## It binds all of them or none. Once it has succeeded, it answers the same
   ## without opening the library again.
+  ##
+  ## Any thread may call it, at once with others (ADR-VENDORLIB-0005): one
+  ## lock serialises the opening, and what a success leaves behind (a flag,
+  ## the path copied to shared memory, the bound pointers) is not GC'd
+  ## memory, so the proc is gcsafe whenever `path` is.
   let libraryName = $library
   let openName = ident("open" & capitalizeAscii(libraryName))
-  let cached = ident("lazyDynlib_" & libraryName & "_opened")
+  let lock = ident("lazyDynlib_" & libraryName & "_lock")
+  let opened = ident("lazyDynlib_" & libraryName & "_opened")
+  let savedPath = ident("lazyDynlib_" & libraryName & "_path")
+  let savedLen = ident("lazyDynlib_" & libraryName & "_pathLen")
+  let answer = genSym(nskProc, "answer")
   let handle = genSym(nskLet, "handle")
   let where = genSym(nskLet, "where")
   let found = genSym(nskVar, "found")
@@ -110,15 +119,32 @@ macro lazyDynlibOpen*(library: untyped, path: untyped): untyped =
     error("no lazyImport of " & libraryName & " is declared before lazyDynlibOpen", library)
   let count = newLit(index)
   result = quote do:
-    var `cached`: DynlibOpen
+    var `lock`: Lock
+    initLock(`lock`)
+    var `opened`: Atomic[bool]
+    var `savedPath`: ptr char
+    var `savedLen`: int
+    proc `answer`(): DynlibOpen =
+      ## The success, rebuilt from what the opening thread left.
+      var p = newString(`savedLen`)
+      if `savedLen` > 0: copyMem(addr p[0], `savedPath`, `savedLen`)
+      DynlibOpen(ok: true, path: p)
     proc `openName`*(): DynlibOpen =
-      if `cached`.ok: return `cached`
-      let `where`: string = `path`
-      let `handle` = loadLib(`where`)
-      if `handle`.isNil:
-        return DynlibOpen(ok: false, path: `where`, missing: `where`)
-      var `found`: array[`count`, pointer]
-      `lookups`
-      `assigns`
-      `cached` = DynlibOpen(ok: true, path: `where`)
-      `cached`
+      if `opened`.load(moAcquire): return `answer`()
+      withLock `lock`:
+        if `opened`.load(moRelaxed): return `answer`()
+        let `where`: string = `path`
+        let `handle` = loadLib(`where`)
+        if `handle`.isNil:
+          return DynlibOpen(ok: false, path: `where`, missing: `where`)
+        var `found`: array[`count`, pointer]
+        `lookups`
+        `assigns`
+        `savedLen` = `where`.len
+        `savedPath` = createSharedU(char, max(1, `savedLen`))
+        var source = `where`
+        if `savedLen` > 0: copyMem(`savedPath`, addr source[0], `savedLen`)
+        # Released after the pointers and the path: a thread that sees the
+        # flag sees them too.
+        `opened`.store(true, moRelease)
+        return DynlibOpen(ok: true, path: `where`)
