@@ -94,3 +94,10 @@ A・B・C・D を採る。新しいモジュール `nim_vendor_lib/library_shado
 - `tests/test_library_shadow.nim` (`SPEC: ADR-VENDORLIB-0006#1`〜`#4`)、`tests/test_vendor_rpath.nim` (`#5`、Linux だけで走る)
 - lessons L-0238 (mise の `DYLD_LIBRARY_PATH`)
 - ADR-VENDORLIB-0001 (CWD 相対パス)、ADR-VENDORLIB-0004 (`lazyImport`)
+
+## 訂正 (2026-12-11)
+
+- 背景の「今のリンカの既定は `DT_RUNPATH` なので、`LD_LIBRARY_PATH` が vendor より先になる [未確認: Linux では測っていない]」を、ZimaCube (Linux 6.18、x86_64、gcc、Nim 2.4.2) で測った [測った]。同じ名前の `libwhich.so` を vendor/lib (1 を返す) と別のフォルダ (2 を返す) に置き、`-lwhich` で結んだ実行ファイルを `LD_LIBRARY_PATH=<別のフォルダ>` で走らせた。
+  - `addVendorRpath` のまま (`(RPATH)`): 1。vendor のものが読まれた。
+  - `--enable-new-dtags` を足した対照 (`(RUNPATH)`): 2。`LD_LIBRARY_PATH` のものが読まれた。
+- 同じ機械で `nimble test` は rc=0。`tests/test_vendor_rpath.nim` の `#5` (`(RPATH)` があり `(RUNPATH)` が無い) と `tests/test_library_shadow.nim` も Linux で通った。
