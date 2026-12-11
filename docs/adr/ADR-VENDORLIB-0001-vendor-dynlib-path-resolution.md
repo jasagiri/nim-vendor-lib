@@ -85,3 +85,7 @@ template addVendorRpath*(vendorDir = "vendor/lib")  # 将来の @rpath 方式用
 - macOS `dlopen(3)` manpage -- パス解決ルール
 - Nim `lib/system/dyncalls.nim` -- `nimLoadLibrary` = `dlopen(path, RTLD_NOW)`
 - ADR-0172: IG Voice Trait Synthesis (TTS 動作確認の動機)
+
+## 訂正 (2026-12-11)
+
+- Context の「macOS の dlopen はパスにスラッシュが含まれるとシステムパス検索をスキップし、指定パスから直接解決する」は事実と違う (RC-1)。`DYLD_LIBRARY_PATH` が置かれていると、dyld はスラッシュのあるパス (相対・絶対とも) でも、その各フォルダで同じファイル名を先に探す。測った結果と対処は ADR-VENDORLIB-0006 (RC-5)。

@@ -87,6 +87,30 @@ addVendorRpath("vendor/lib/tts")
 addVendorRpathAbsolute("/opt/homebrew/lib")
 ```
 
+### Package managers' search paths (`DYLD_LIBRARY_PATH` / `LD_LIBRARY_PATH`)
+
+A package manager may put its library directory in the loader's search variable
+(mise's Nim plugin sets `DYLD_LIBRARY_PATH=/opt/homebrew/lib`). macOS dyld looks
+there for a library's *file name* before the vendored path, absolute or relative,
+and before `LC_RPATH`, so a library of the same name there replaces the vendored one.
+
+```nim
+import nim_vendor_lib
+
+# First thing in main: start again without the directories that shadow a vendored
+# library; the other directories stay. Returns when nothing shadows.
+let relaunch = relaunchWithoutShadowing(["vendor/lib", "vendor/lib/tts"])
+if relaunch.error.len > 0: quit relaunch.error
+
+# A lazyImport library that is shadowed is not loaded: openFoo().shadowedBy names the file.
+
+# Libraries linked with -l are loaded before main: list the ones taken from elsewhere.
+let found = foreignVendorImages(["vendor/lib"])
+```
+
+On Linux, `addVendorRpath` writes `DT_RPATH` (`--disable-new-dtags`), which ld.so
+looks in before `LD_LIBRARY_PATH`. See ADR-VENDORLIB-0006.
+
 ## Directory layout
 
 ```
@@ -148,3 +172,4 @@ See [ADR-VENDORLIB-0002](docs/adr/ADR-VENDORLIB-0002-transitive-dependency-scope
 - [ADR-VENDORLIB-0001: Vendor Dynamic Library Path Resolution](docs/adr/ADR-VENDORLIB-0001-vendor-dynlib-path-resolution.md)
 - [ADR-VENDORLIB-0002: Transitive Dependency Scope](docs/adr/ADR-VENDORLIB-0002-transitive-dependency-scope.md)
 - [ADR-VENDORLIB-0003: Absolute vendorDir Is Used Verbatim](docs/adr/ADR-VENDORLIB-0003-absolute-vendor-dir.md)
+- [ADR-VENDORLIB-0006: A package manager's search path does not hide a vendored library](docs/adr/ADR-VENDORLIB-0006-package-manager-search-path.md)

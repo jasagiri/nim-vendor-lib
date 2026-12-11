@@ -19,6 +19,7 @@
 ## calling it before a successful open is a programming error (AssertionDefect).
 
 import std/[macros, macrocache, dynlib, strutils, locks, atomics]
+import ./library_shadow
 
 type
   DynlibOpen* = object
@@ -26,6 +27,7 @@ type
     ok*: bool
     path*: string     ## The library that was opened.
     missing*: string  ## When not ok: the library path if it did not open, or the first symbol it lacks.
+    shadowedBy*: string ## When not empty: the file the loader would have taken in place of `path` (ADR-VENDORLIB-0006); nothing was loaded.
 
 const registry = CacheSeq"nim_vendor_lib.lazy_dynlib"
   ## (library name, pointer variable, C symbol) of every lazyImport, in order.
@@ -80,7 +82,9 @@ macro lazyDynlibOpen*(library: untyped, path: untyped): untyped =
   ## Defines `open<Library>*(): DynlibOpen`, which opens the library at
   ## `path` and binds every `lazyImport` of `library` declared before it.
   ## It binds all of them or none. Once it has succeeded, it answers the same
-  ## without opening the library again.
+  ## without opening the library again. It does not load a library that the
+  ## loader would take from its search variable instead of `path`
+  ## (ADR-VENDORLIB-0006): `shadowedBy` names that file.
   ##
   ## Any thread may call it, at once with others (ADR-VENDORLIB-0005): one
   ## lock serialises the opening, and what a success leaves behind (a flag,
@@ -134,6 +138,11 @@ macro lazyDynlibOpen*(library: untyped, path: untyped): untyped =
       withLock `lock`:
         if `opened`.load(moRelaxed): return `answer`()
         let `where`: string = `path`
+        # The loader looks in its search variable before the path; a library
+        # of the same name there would be loaded instead (ADR-VENDORLIB-0006).
+        let shadow = shadowingFile(`where`)
+        if shadow.len > 0:
+          return DynlibOpen(ok: false, path: `where`, missing: `where`, shadowedBy: shadow)
         let `handle` = loadLib(`where`)
         if `handle`.isNil:
           return DynlibOpen(ok: false, path: `where`, missing: `where`)

@@ -7,11 +7,17 @@
 ##
 ## `lazyImport` opens a library when the program asks for it instead of at
 ## program start (ADR-VENDORLIB-0004).
+##
+## `library_shadow` finds libraries that a package manager's directory in
+## `DYLD_LIBRARY_PATH` / `LD_LIBRARY_PATH` would load in place of the
+## vendored ones, and can start the program again without it (ADR-VENDORLIB-0006).
 
 import nim_vendor_lib/vendor_lib
 import nim_vendor_lib/vendor_rpath
 import nim_vendor_lib/lazy_dynlib
+import nim_vendor_lib/library_shadow
 
 export vendor_lib
 export vendor_rpath
 export lazy_dynlib
+export library_shadow

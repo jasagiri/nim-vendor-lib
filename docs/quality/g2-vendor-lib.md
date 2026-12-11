@@ -23,3 +23,8 @@
 
 - E テスト: `tests/test_lazy_dynlib.nim`
 - 未測定 (2026-11-07)
+
+## library_shadow.nim (ADR-VENDORLIB-0006)
+
+- E テスト: `tests/test_library_shadow.nim`
+- 未測定 (2026-12-11)
