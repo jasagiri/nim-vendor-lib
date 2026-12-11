@@ -62,6 +62,8 @@ if paramCount() >= 2:
 let o = openFoo()
 echo "ok=", o.ok, " shadowedBy=", o.shadowedBy, " which=", (if o.ok: $which() else: "-"),
   " search=", getEnv(searchVariable)
+if paramCount() >= 2:
+  echo "args=", extractFilename(paramStr(0)), " ", paramCount(), " marker=", getEnv(relaunchMarker)
 """)
 
 # Linked with libfoo through an rpath, as cusinart-model-runner links libllama.
@@ -94,6 +96,10 @@ suite "ADR-VENDORLIB-0006: a package manager's library directory does not replac
     check shadowingFile(vendorLib, "") == ""
     check shadowingFile("libfoo" & libExt, brew) == ""   # a bare name is meant to be searched for
 
+  test "Given a vendored path that does not exist, When the search path holds that file name, Then the loader would take it":
+    # SPEC: ADR-VENDORLIB-0006#1
+    check shadowingFile(work / "absent" / ("libfoo" & libExt), brew) == brewLib
+
   test "Given a search path holding a byte-identical copy of the library, When checked, Then nothing shadows":
     # SPEC: ADR-VENDORLIB-0006#1
     let copy = work / "copy"
@@ -120,12 +126,23 @@ suite "ADR-VENDORLIB-0006: a package manager's library directory does not replac
     check split.error == ""
     check withoutShadowing(brew, [work / "absent"]).dropped.len == 0
 
+  test "Given a vendor directory that cannot be read, When the search path is split, Then the error names it and nothing is dropped":
+    # SPEC: ADR-VENDORLIB-0006#3
+    let closed = work / "closed"
+    createDir(closed)
+    setFilePermissions(closed, {})
+    let split = withoutShadowing(brew, [closed, vendor])
+    setFilePermissions(closed, {fpUserRead, fpUserWrite, fpUserExec})
+    check closed in split.error
+    check split.dropped.len == 0
+    check split.kept == brew
+
   test "Given a search path with a shadowing directory and another, When the program relaunches first, Then it calls the vendored library and keeps the other directory":
     # SPEC: ADR-VENDORLIB-0006#3
     check run(lazyProbe, [vendorLib, vendor], brew & ":" & other) ==
-      "ok=true shadowedBy= which=1 search=" & other
-    check run(lazyProbe, [vendorLib, vendor], brew) == "ok=true shadowedBy= which=1 search="
-    check run(lazyProbe, [vendorLib, vendor], other) == "ok=true shadowedBy= which=1 search=" & other
+      "ok=true shadowedBy= which=1 search=" & other & "\nargs=lazyprobe 2 marker="
+    check run(lazyProbe, [vendorLib, vendor], brew) == "ok=true shadowedBy= which=1 search=\nargs=lazyprobe 2 marker="
+    check run(lazyProbe, [vendorLib, vendor], other) == "ok=true shadowedBy= which=1 search=" & other & "\nargs=lazyprobe 2 marker="
 
   test "Given a program linked with the vendored libfoo, When the search path holds another libfoo, Then the loaded one is listed as foreign":
     # SPEC: ADR-VENDORLIB-0006#4

@@ -1,0 +1,25 @@
+{
+  "sources": [
+    "src/nim_vendor_lib/library_shadow.nim"
+  ],
+  "testCommand": "nim c -r --hints:off --warnings:off tests/test_library_shadow.nim",
+  "mutators": [
+    "AOR",
+    "ROR",
+    "LOR",
+    "BLR",
+    "SDL",
+    "RVR",
+    "LBR",
+    "CVR"
+  ],
+  "parallelism": 0,
+  "timeoutMs": 0,
+  "minScore": 0,
+  "reports": [
+    "console",
+    "json"
+  ],
+  "outputDir": ".nim-muter/library_shadow",
+  "incremental": false
+}
