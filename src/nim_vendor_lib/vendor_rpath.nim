@@ -10,7 +10,11 @@ template addVendorRpath*(vendorDir: string = "vendor/lib") =
   ## On macOS, emits both `@executable_path` (for the main binary)
   ## and `@loader_path` (for transitive dylib->dylib loading).
   ##
-  ## On Linux, emits `$ORIGIN`-relative entries.
+  ## On Linux, emits `$ORIGIN`-relative entries, written as `DT_RPATH`
+  ## (`--disable-new-dtags`): ld.so looks in `DT_RPATH` before
+  ## `LD_LIBRARY_PATH` and in `DT_RUNPATH` after it, so a package manager's
+  ## directory there would shadow the vendored library (ADR-VENDORLIB-0006).
+  ## The flag applies to every rpath entry of the program.
   ##
   ## Call once per unique vendor directory in any FFI module.
   ## Duplicate rpath entries are harmless (deduplicated by the linker).
@@ -22,6 +26,7 @@ template addVendorRpath*(vendorDir: string = "vendor/lib") =
     # otherwise expand $ORIGIN to nothing and leave "/vendor/lib".
     {.passL: "'-Wl,-rpath,$ORIGIN/" & vendorDir & "'".}
     {.passL: "'-Wl,-rpath,$ORIGIN/../" & vendorDir & "'".}
+    {.passL: "-Wl,--disable-new-dtags".}
 
 template addVendorRpathAbsolute*(absDir: string) =
   ## Adds an absolute rpath entry. Use sparingly -- only for

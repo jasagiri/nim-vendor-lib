@@ -22,3 +22,12 @@ suite "addVendorRpath":
       let dynamic = execCmdEx("readelf -d " & quoteShell(binary)).output
       check "$ORIGIN/vendor/lib" in dynamic
       check "$ORIGIN/../vendor/lib" in dynamic
+
+  test "Given a program built with addVendorRpath on Linux, When its dynamic section is read, Then the entries are DT_RPATH, looked in before LD_LIBRARY_PATH":
+    # SPEC: ADR-VENDORLIB-0006#5
+    when defined(linux):
+      let dynamic = execCmdEx("readelf -d " & quoteShell(binary)).output
+      check "(RPATH)" in dynamic
+      check "(RUNPATH)" notin dynamic
+    else:
+      skip()
