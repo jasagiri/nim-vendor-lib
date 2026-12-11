@@ -62,7 +62,7 @@ A・B・C・D を採る。新しいモジュール `nim_vendor_lib/library_shado
 1. **(MUST)** `shadowingFile(path, searchPath)` は、`searchPath` の各フォルダに `path` と同じファイル名があり、それが `path` と別のファイルなら、最初のそれを返す。無ければ空。スラッシュの無い名前は空 (探す変数で探すのが正しい名前だから)。`shadowingFile(path)` は macOS ではプロセスの `DYLD_LIBRARY_PATH` を使い、ほかでは空。
 2. **(MUST)** `open<名>` は、`shadowingFile(path)` が空でなければライブラリを読み込まず、`ok = false`、`shadowedBy` にそのファイルを入れて返す。
 3. **(MUST)** `relaunchWithoutShadowing(vendorDirs)` は、探す変数 (macOS は `DYLD_LIBRARY_PATH`、ほかは `LD_LIBRARY_PATH`) から、vendor のフォルダのファイルを隠すフォルダだけを外し、残りの順を保ったまま、同じ引数で自分を起動し直す。外すものが無ければ何もせず返る。起動し直した後もまだ隠されていれば、もう一度は起動せず `error` を返す。vendor のフォルダが無いのは隠すものが無いこととし、読めないのは `error` にする。
-4. **(MUST)** `foreignVendorImages(vendorDirs)` は、読み込まれたライブラリのうち、ファイル名が vendor のフォルダのファイルと同じで、別のファイルから読まれたものを挙げる。一覧か vendor のフォルダが読めなければ `error` に書く。
+4. **(MUST)** `foreignVendorImages(vendorDirs)` は、読み込まれたライブラリのうち、ファイル名が vendor のフォルダのファイルと同じで、その名のどの vendor のファイルでもないものを挙げる (2 つの vendor のフォルダに同じ名前があってよい)。一覧か vendor のフォルダが読めなければ `error` に書く。
 5. **(MUST)** Linux の `addVendorRpath` は `-Wl,--disable-new-dtags` を渡し、rpath を `DT_RPATH` で書く。
 
 読み込めなかったこと・隠されていたことをどう扱うかは、呼ぶ側が決める。

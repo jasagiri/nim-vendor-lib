@@ -77,7 +77,7 @@ if paramCount() >= 1:
     echo "relaunch-error ", r.error
     quit 2
 let found = foreignVendorImages(["""" & vendor & """"])
-echo "which=", which(), " error=", found.error
+echo "which=", which(), " error=", found.error, " both=", foreignVendorImages(["""" & brew & """", """" & vendor & """"]).images.len
 for f in found.images: echo "foreign ", f.expected, " ", f.loaded
 """)
 
@@ -123,12 +123,12 @@ suite "ADR-VENDORLIB-0006: a package manager's library directory does not replac
     # SPEC: ADR-VENDORLIB-0006#4
     let lines = run(linkedProbe, [], brew).splitLines
     check lines.len == 2
-    check lines[0] == "which=2 error="
+    check lines[0] == "which=2 error= both=0"
     let fields = lines[^1].split(' ')
     check fields.len == 3 and fields[0] == "foreign"
     check fields.len == 3 and sameFile(fields[1], vendorLib) and sameFile(fields[2], brewLib)
-    check run(linkedProbe, [], "") == "which=1 error="
+    check run(linkedProbe, [], "") == "which=1 error= both=0"
 
   test "Given a program linked with the vendored libfoo and a shadowing search path, When it relaunches first, Then it calls the vendored library":
     # SPEC: ADR-VENDORLIB-0006#3
-    check run(linkedProbe, ["relaunch"], brew & ":" & other) == "which=1 error="
+    check run(linkedProbe, ["relaunch"], brew & ":" & other) == "which=1 error= both=0"

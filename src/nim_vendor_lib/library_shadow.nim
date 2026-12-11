@@ -178,7 +178,7 @@ proc loadedImages(): tuple[images: seq[string], error: string] {.raises: [].} =
 
 proc foreignVendorImages*(vendorDirs: openArray[string]): ForeignImages {.raises: [].} =
   ## The libraries loaded in this process whose file name is that of a file in
-  ## `vendorDirs` but which were loaded from another file. Covers libraries the
+  ## `vendorDirs` but which were loaded from none of the files of that name there. Covers libraries the
   ## program was linked with (`-l` and `LC_RPATH`/`RUNPATH`): they are loaded
   ## before `main`, so they cannot be refused, only found.
   let (files, filesError) = vendorFiles(vendorDirs)
@@ -186,7 +186,16 @@ proc foreignVendorImages*(vendorDirs: openArray[string]): ForeignImages {.raises
   result.error = if filesError.len > 0: filesError else: imagesError
   for image in images:
     let leaf = extractFilename(image)
+    # Foreign only when it is none of the vendored files of its name: two vendor
+    # directories may each hold a library of that name.
+    var expected = ""
+    var vendored = false
     for f in files:
-      if extractFilename(f) == leaf and shadows(image, f):
-        result.images.add ForeignImage(expected: f, loaded: image)
+      if extractFilename(f) != leaf: continue
+      if shadows(image, f):
+        if expected.len == 0: expected = f
+      else:
+        vendored = true
         break
+    if expected.len > 0 and not vendored:
+      result.images.add ForeignImage(expected: expected, loaded: image)
