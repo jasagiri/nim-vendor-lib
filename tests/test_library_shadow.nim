@@ -94,6 +94,14 @@ suite "ADR-VENDORLIB-0006: a package manager's library directory does not replac
     check shadowingFile(vendorLib, "") == ""
     check shadowingFile("libfoo" & libExt, brew) == ""   # a bare name is meant to be searched for
 
+  test "Given a search path holding a byte-identical copy of the library, When checked, Then nothing shadows":
+    # SPEC: ADR-VENDORLIB-0006#1
+    let copy = work / "copy"
+    createDir(copy)
+    copyFile(vendorLib, copy / ("libfoo" & libExt))
+    check shadowingFile(vendorLib, copy) == ""
+    check withoutShadowing(copy, [vendor]).dropped.len == 0
+
   test "Given DYLD_LIBRARY_PATH holding a libfoo, When the vendored libfoo is opened lazily, Then nothing is loaded and the answer names the shadowing file":
     # SPEC: ADR-VENDORLIB-0006#2
     when defined(macosx):

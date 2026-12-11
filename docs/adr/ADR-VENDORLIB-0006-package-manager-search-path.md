@@ -53,13 +53,13 @@ Linux の ld.so は、スラッシュのあるパスをそのまま開く。結�
 
 ## Decision
 
-A・B・C・D を採る。新しいモジュール `nim_vendor_lib/library_shadow` に置き、`nim_vendor_lib` から export する。「探す変数の中に、同じ名前で別のファイルがある」という規則は `library_shadow` の 1 か所 (`shadows`) だけが持ち、A・B・C はそれを使う。
+A・B・C・D を採る。新しいモジュール `nim_vendor_lib/library_shadow` に置き、`nim_vendor_lib` から export する。「探す変数の中に、同じ名前で別の (中身の違う) ファイルがある」という規則は `library_shadow` の 1 か所 (`shadows`) だけが持ち、A・B・C はそれを使う。
 
 仮説の層は「実装」(ローダーの振る舞い。測定とテストで確かめる)。支配軸は目的適合性 (vendor のライブラリが読まれること)。二次条件は整合性 (今の API と書き方を変えない) と、リスク (起動し直しは呼んだときだけ)。
 
 ## 規則
 
-1. **(MUST)** `shadowingFile(path, searchPath)` は、`searchPath` の各フォルダに `path` と同じファイル名があり、それが `path` と別のファイルなら、最初のそれを返す。無ければ空。スラッシュの無い名前は空 (探す変数で探すのが正しい名前だから)。`shadowingFile(path)` は macOS ではプロセスの `DYLD_LIBRARY_PATH` を使い、ほかでは空。
+1. **(MUST)** `shadowingFile(path, searchPath)` は、`searchPath` の各フォルダに `path` と同じファイル名があり、それが `path` と別のファイルで中身 (バイト) も違うなら、最初のそれを返す。中身の同じ写し (ビルドのフォルダと、そこから写した vendor のフォルダ) は同じライブラリとする。無ければ空。スラッシュの無い名前は空 (探す変数で探すのが正しい名前だから)。`shadowingFile(path)` は macOS ではプロセスの `DYLD_LIBRARY_PATH` を使い、ほかでは空。
 2. **(MUST)** `open<名>` は、`shadowingFile(path)` が空でなければライブラリを読み込まず、`ok = false`、`shadowedBy` にそのファイルを入れて返す。
 3. **(MUST)** `relaunchWithoutShadowing(vendorDirs)` は、探す変数 (macOS は `DYLD_LIBRARY_PATH`、ほかは `LD_LIBRARY_PATH`) から、vendor のフォルダのファイルを隠すフォルダだけを外し、残りの順を保ったまま、同じ引数で自分を起動し直す。外すものが無ければ何もせず返る。起動し直した後もまだ隠されていれば、もう一度は起動せず `error` を返す。vendor のフォルダが無いのは隠すものが無いこととし、読めないのは `error` にする。
 4. **(MUST)** `foreignVendorImages(vendorDirs)` は、読み込まれたライブラリのうち、ファイル名が vendor のフォルダのファイルと同じで、その名のどの vendor のファイルでもないものを挙げる (2 つの vendor のフォルダに同じ名前があってよい)。一覧か vendor のフォルダが読めなければ `error` に書く。

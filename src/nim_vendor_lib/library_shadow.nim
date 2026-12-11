@@ -25,7 +25,7 @@ when not defined(windows):
 const
   searchVariable* = when defined(macosx): "DYLD_LIBRARY_PATH" else: "LD_LIBRARY_PATH"
     ## The loader's search variable that is looked in before a program's own search path.
-  relaunchMarker = "NIM_VENDOR_LIB_RELAUNCHED"
+  relaunchMarker* = "NIM_VENDOR_LIB_RELAUNCHED"
     ## Set across the relaunch so that a program that is still shadowed stops instead of relaunching again.
 
 type
@@ -46,14 +46,22 @@ type
     error*: string  ## When not empty: a vendor directory or the list of loaded libraries could not be read, and `images` may be short.
 
 proc shadows(candidate, wanted: string): bool {.raises: [].} =
-  ## `candidate` exists and is not the file `wanted` names. When `wanted` does
-  ## not exist the loader takes `candidate`, so it shadows.
+  ## `candidate` exists and is another library than `wanted`: another file
+  ## whose bytes differ. A byte-identical copy (a build directory and the vendor
+  ## directory it was copied to) is the same library. When `wanted` does not
+  ## exist the loader takes `candidate`, so it shadows.
   if not fileExists(candidate): return false
   if not fileExists(wanted): return true
+  var same = false
   try:
-    result = not sameFile(candidate, wanted)
+    same = sameFile(candidate, wanted)
   except OSError:
-    # Both exist but cannot be compared: the loader still looks at candidate first.
+    same = false   # not known to be one file: the bytes decide below
+  if same: return false
+  try:
+    result = not sameFileContent(candidate, wanted)
+  except IOError, OSError:
+    # Cannot be read to compare: the loader still looks at candidate first.
     result = true
 
 proc shadowingFile*(path, searchPath: string): string {.raises: [].} =
