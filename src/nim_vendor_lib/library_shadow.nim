@@ -126,8 +126,9 @@ proc relaunchWithoutShadowing*(vendorDirs: openArray[string]): Relaunch {.raises
   ## `vendorDirs`; the other directories stay. Call it first in `main`, before
   ## any vendored library is opened. Returns when nothing shadows (`dropped`
   ## empty) or when it could not start the program again (`error`). Does
-  ## nothing on Windows.
-  when defined(windows):
+  ## nothing on Windows or Android. Android's application process and
+  ## argument list belong to the runtime, not the loaded JNI library.
+  when defined(windows) or defined(android):
     result = Relaunch()
   else:
     let relaunched = existsEnv(relaunchMarker)
