@@ -113,9 +113,10 @@ looks in before `LD_LIBRARY_PATH`. See ADR-VENDORLIB-0006.
 
 ### Exchanging a library while the program runs
 
-`{.dynlib.}` binds once, at the start. `replaceable` looks a function up when it is first
-called, and again after another build was loaded. A build that lacks a needed function is
-refused and the one in use goes on. Works with Nim 2 and nimony.
+`{.dynlib.}` binds once, at the start (a nimony code reload binds it again when the source
+names another library). `replaceable` takes a path that is only known at run time. It
+looks a function up when it is first called, and again after another build was loaded. A build
+that lacks a needed function is refused and the one in use goes on. Works with Nim 2 and nimony.
 
 ```nim
 import nim_vendor_lib/replaceable
@@ -130,8 +131,9 @@ if r.kind in {lkMissing, lkLacks, lkShadowed}: echo "still the old build: ", r.m
 ```
 
 Give every build a path of its own. What the old build holds in its own memory is not
-carried over. `examples/nimony_reload/` does this from a nimony code reload (macOS),
-`tools/check_nimony_reload.sh` checks it. See ADR-VENDORLIB-0007.
+carried over. `examples/nimony_reload/` does this from a nimony code reload
+([nimony#3651](https://github.com/nim-lang/nimony/pull/3651), not merged yet) on macOS arm64, and on
+Linux x86-64 with `-d:useLibc`; `tools/check_nimony_reload.sh` checks it. See ADR-VENDORLIB-0007.
 
 ## Directory layout
 
