@@ -195,7 +195,7 @@ See [ADR-VENDORLIB-0002](docs/adr/ADR-VENDORLIB-0002-transitive-dependency-scope
 
 The MIT license allows commercial use. Bugs and questions go to the issues of this repository.
 
-There is no paid support. We are considering commercial support funded by sponsors; nothing is on offer yet. If you would use or sponsor it, please open an issue here and say what you want to build and what you would need. Issues are public, so leave out what is confidential. The open source work, this library included, can be supported through [GitHub Sponsors](https://github.com/sponsors/jasagiri).
+There is no paid support. We are considering commercial support and are open to funding for it; nothing is on offer yet. Grants are welcome. Joint development is possible in a few cases only, because we have little time to negotiate rights. We do not do contract work. If you would use it or help to fund it, please open an issue here and say what you want to build and what you would need. Issues are public, so leave out what is confidential. The open source work, this library included, can be supported through [GitHub Sponsors](https://github.com/sponsors/jasagiri).
 
 ## Design decisions
 
