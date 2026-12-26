@@ -111,6 +111,28 @@ let found = foreignVendorImages(["vendor/lib"])
 On Linux, `addVendorRpath` writes `DT_RPATH` (`--disable-new-dtags`), which ld.so
 looks in before `LD_LIBRARY_PATH`. See ADR-VENDORLIB-0006.
 
+### Exchanging a library while the program runs
+
+`{.dynlib.}` binds once, at the start. `replaceable` looks a function up when it is first
+called, and again after another build was loaded. A build that lacks a needed function is
+refused and the one in use goes on. Works with Nim 2 and nimony.
+
+```nim
+import nim_vendor_lib/replaceable
+
+type Answer = proc (): cint {.cdecl.}
+var engine {.threadvar.}: ReplaceableLib
+var answerAt {.threadvar.}: BoundProc        # one per C function
+proc answer(): cint = engine.at(answerAt, "answer", Answer)()
+
+let r = engine.load("./libengine.2.dylib", ["answer"])
+if r.kind in {lkMissing, lkLacks, lkShadowed}: echo "still the old build: ", r.missing
+```
+
+Give every build a path of its own. What the old build holds in its own memory is not
+carried over. `examples/nimony_reload/` does this from a nimony code reload (macOS),
+`tools/check_nimony_reload.sh` checks it. See ADR-VENDORLIB-0007.
+
 ## Directory layout
 
 ```
@@ -173,3 +195,4 @@ See [ADR-VENDORLIB-0002](docs/adr/ADR-VENDORLIB-0002-transitive-dependency-scope
 - [ADR-VENDORLIB-0002: Transitive Dependency Scope](docs/adr/ADR-VENDORLIB-0002-transitive-dependency-scope.md)
 - [ADR-VENDORLIB-0003: Absolute vendorDir Is Used Verbatim](docs/adr/ADR-VENDORLIB-0003-absolute-vendor-dir.md)
 - [ADR-VENDORLIB-0006: A package manager's search path does not hide a vendored library](docs/adr/ADR-VENDORLIB-0006-package-manager-search-path.md)
+- [ADR-VENDORLIB-0007: Exchange a library while the program runs](docs/adr/ADR-VENDORLIB-0007-exchange-a-library-while-running.md)
