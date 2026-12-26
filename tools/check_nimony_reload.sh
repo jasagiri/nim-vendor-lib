@@ -1,23 +1,27 @@
 #!/usr/bin/env bash
 # SPEC: ADR-VENDORLIB-0007#7. A nimony program runs under nifexec, and a code reload
-# takes another build of its C library, then one that lacks a function. macOS only: nifexec
-# runs static executables on Linux, and those have no loader.
-# It needs a nimony whose native backend is linked with libSystem.
+# takes another build of its C library, then one that lacks a function. macOS arm64, and
+# Linux x86-64 with glibc. On Linux the program has to use libc (-d:useLibc), as a static
+# one has no loader, and nifexec has to be one that runs such programs.
 #
 #   NIMONY=<nimony> NIFEXEC=<nifexec> tools/check_nimony_reload.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[ "$(uname)" = Darwin ] || { echo "FAIL: this check needs macOS" >&2; exit 1; }
+case $(uname) in
+  Darwin) ext=dylib; libc= ;;
+  Linux) ext=so; libc=-d:useLibc ;;
+  *) echo "FAIL: this check needs macOS or Linux" >&2; exit 1 ;;
+esac
 nimony=${NIMONY:-nimony}; nifexec=${NIFEXEC:-nifexec}
 root=$PWD
 work=$(mktemp -d)
 pid=
 end() { [ -z "$pid" ] || kill "$pid" 2>/dev/null || true; rm -rf "$work"; }
 trap end EXIT
-for v in 1 2 3; do cc -shared -DVERSION=$v -o "$work/libengine.$v.dylib" examples/nimony_reload/engine.c; done
+for v in 1 2 3; do cc -shared -fPIC -DVERSION=$v -o "$work/libengine.$v.$ext" examples/nimony_reload/engine.c; done
 cp examples/nimony_reload/step1.nim "$work/prog.nim"
 cd "$work"
-build="$nimony n --opt:none --noLinking --path:$root/src prog.nim"
+build="$nimony n $libc --opt:none --noLinking --path:$root/src prog.nim"
 $build > build.txt 2>&1 || { cat build.txt; exit 1; }
 main=
 for f in nimcache/n/*/*.asm.nif; do
