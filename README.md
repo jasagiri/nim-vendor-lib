@@ -189,6 +189,12 @@ patchelf --set-rpath '$ORIGIN' libqwen3tts.so
 
 See [ADR-VENDORLIB-0002](docs/adr/ADR-VENDORLIB-0002-transitive-dependency-scope.md) for the full rationale.
 
+## Support and commercial use
+
+The MIT license allows commercial use. Bugs and questions go to the issues of this repository.
+
+There is no paid support. We are considering commercial support funded by sponsors; nothing is on offer yet. If you would use or sponsor it, please open an issue here and say what you want to build and what you would need. Issues are public, so leave out what is confidential. The open source work, this library included, can be supported through [GitHub Sponsors](https://github.com/sponsors/jasagiri).
+
 ## Design decisions
 
 - [ADR-VENDORLIB-0001: Vendor Dynamic Library Path Resolution](docs/adr/ADR-VENDORLIB-0001-vendor-dynlib-path-resolution.md)
