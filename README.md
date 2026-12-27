@@ -131,7 +131,7 @@ if r.kind in {lkMissing, lkLacks, lkShadowed}: echo "still the old build: ", r.m
 ```
 
 Give every build a path of its own. What the old build holds in its own memory is not
-carried over. `examples/nimony_reload/` does this from a nimony code reload
+carried over. [`examples/nimony_reload/`](examples/nimony_reload) (video 18) does this from a nimony code reload
 ([nimony#3651](https://github.com/nim-lang/nimony/pull/3651), not merged yet) on macOS arm64, and on
 Linux x86-64 with `-d:useLibc`; `tools/check_nimony_reload.sh` checks it. See ADR-VENDORLIB-0007.
 
