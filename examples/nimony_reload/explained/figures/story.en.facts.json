@@ -1,0 +1,17 @@
+{
+ "labels": [
+  "1. Build 1 of the library",
+  "step1 1",
+  "2. Build 2, one more function",
+  "[\"answer\", \"add\"]",
+  "applied",
+  "sum 203",
+  "step2 2",
+  "3. Build 3 lacks a function",
+  "[\"answer\", \"nope\"]",
+  "lkLacks nope",
+  "step3 2",
+  "code",
+  "data"
+ ]
+}
