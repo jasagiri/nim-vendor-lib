@@ -101,3 +101,20 @@ A・B・C・D を採る。新しいモジュール `nim_vendor_lib/library_shado
   - `addVendorRpath` のまま (`(RPATH)`): 1。vendor のものが読まれた。
   - `--enable-new-dtags` を足した対照 (`(RUNPATH)`): 2。`LD_LIBRARY_PATH` のものが読まれた。
 - 同じ機械で `nimble test` は rc=0。`tests/test_vendor_rpath.nim` の `#5` (`(RPATH)` があり `(RUNPATH)` が無い) と `tests/test_library_shadow.nim` も Linux で通った。
+
+## 訂正 (2026-12-28)
+
+- 「決めないこと」の「結んだライブラリの記号が揃わず `main` の前に止まる場合。プログラムの中からは防げず、環境の側で防ぐ」は、結んだライブラリだけのことではなかった。`{.dynlib.}` も `main` より前に記号を探すので、足りなければ `could not import` で止まり、`relaunchWithoutShadowing` に届かない [測った]。`lazyImport` で宣言し、起動し直した後に `open<名>` を呼べば避けられる [測った]。
+- 結んだライブラリも、環境を直さずに防ぐ方法があった。macOS 27.2.1 (arm64) で、別のほうに記号が足りない組を作って測った [測った]。「間接」は、vendor のライブラリが使う別の vendor のライブラリが隠された場合。
+
+| 方法 | 直接 | 間接 | 備考 |
+|---|---|---|---|
+| 何もしない | 止まる | 止まる | `Symbol not found` |
+| vendor のファイル名と install name を、ほかに無い名前にする | 動く | 動く | 起動し直しも要らない。依存の参照も書き換え、署名し直す |
+| `-weak-l` で結び、`relaunchWithoutShadowing` を呼ぶ | 動く | 止まる | vendor のほうに記号が無いときも起動時に止まらなくなる |
+| Hardened Runtime と `disable-library-validation` で署名する | 動く | 動く | 相対パスの `dlopen` が使えない (選択肢 E) |
+| `__RESTRICT` の節を足す | 起動しない | 起動しない | `@` で始まるパスが使えなくなる |
+| `-dyld_env` で `DYLD_LIBRARY_PATH` を埋め込む | 止まる | 止まる | 環境の変数が先に使われる |
+
+- 背景の libllama の実物の写しでも、libllama と、それが使う 6 つのライブラリの名前を変えると、`DYLD_LIBRARY_PATH=/opt/homebrew/lib` のもとで 7 つとも vendor のものが読まれた [測った]。確かめたのは起動と初期化までで、推論は走らせていない。
+- 名前を変える道具は、まだ無い。手順は README に書いた。

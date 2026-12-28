@@ -109,6 +109,39 @@ if relaunch.error.len > 0: quit relaunch.error
 let found = foreignVendorImages(["vendor/lib"])
 ```
 
+A library that lacks a function the program needs stops it before `main`, so before the
+relaunch: `{.dynlib.}` ("could not import") and `-l` ("Symbol not found") both bind first.
+
+- Declare it with `lazyImport` instead of `{.dynlib.}` and open it after the relaunch:
+
+```nim
+import nim_vendor_lib
+const fooLib = vendorDynlib("foo")
+proc which(): cint {.lazyImport: foo.}
+lazyDynlibOpen(foo, fooLib)      # after the last lazyImport; defines openFoo()
+
+proc main() =
+  let relaunch = relaunchWithoutShadowing(["vendor/lib"])
+  if relaunch.error.len > 0: quit relaunch.error
+  let lib = openFoo()
+  if not lib.ok: quit "not opened: " & lib.missing
+  echo which()
+main()
+```
+
+- Or give the vendored file a name nobody else uses. dyld looks in `DYLD_LIBRARY_PATH` for the
+  file name, so nothing shadows it, with `-lfoo-myapp` as with `vendorDynlib("foo-myapp")`, and
+  no relaunch is needed:
+
+```bash
+cp vendor/lib/libfoo.dylib vendor/lib/libfoo-myapp.dylib
+install_name_tool -id @rpath/libfoo-myapp.dylib vendor/lib/libfoo-myapp.dylib
+codesign -f -s - vendor/lib/libfoo-myapp.dylib   # the edit invalidates the signature
+```
+
+  A vendored library it depends on needs the same, and
+  `install_name_tool -change <old> <new>` in each library that refers to it.
+
 On Linux, `addVendorRpath` writes `DT_RPATH` (`--disable-new-dtags`), which ld.so
 looks in before `LD_LIBRARY_PATH`. See ADR-VENDORLIB-0006.
 
