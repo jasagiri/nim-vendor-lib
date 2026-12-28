@@ -15,7 +15,7 @@ unreliable (macOS SIP strips them, deployment complexity).
 ## Install
 
 ```
-requires "nim_vendor_lib >= 0.1.0"
+requires "nim_vendor_lib >= 0.2.0"
 ```
 
 ## Usage
@@ -98,7 +98,8 @@ and before `LC_RPATH`, so a library of the same name there replaces the vendored
 import nim_vendor_lib
 
 # First thing in main: start again without the directories that shadow a vendored
-# library; the other directories stay. Returns when nothing shadows.
+# library; the other directories stay. Returns when nothing shadows. On macOS a dropped
+# directory is looked in last, so what only it holds is still found by its name.
 let relaunch = relaunchWithoutShadowing(["vendor/lib", "vendor/lib/tts"])
 if relaunch.error.len > 0: quit relaunch.error
 
@@ -110,6 +111,11 @@ let found = foreignVendorImages(["vendor/lib"])
 
 On Linux, `addVendorRpath` writes `DT_RPATH` (`--disable-new-dtags`), which ld.so
 looks in before `LD_LIBRARY_PATH`. See ADR-VENDORLIB-0006.
+
+A relative directory is looked up in the working directory and beside the program, so an
+installed program that is linked with its libraries can be started from anywhere. A path of
+`vendorDynlib` is relative to the working directory: started from elsewhere, such a library
+does not open, and the dropped directories are not looked in for it. See ADR-VENDORLIB-0008.
 
 ### Exchanging a library while the program runs
 
@@ -204,3 +210,4 @@ There is no paid support. We are considering commercial support and are open to 
 - [ADR-VENDORLIB-0003: Absolute vendorDir Is Used Verbatim](docs/adr/ADR-VENDORLIB-0003-absolute-vendor-dir.md)
 - [ADR-VENDORLIB-0006: A package manager's search path does not hide a vendored library](docs/adr/ADR-VENDORLIB-0006-package-manager-search-path.md)
 - [ADR-VENDORLIB-0007: Exchange a library while the program runs](docs/adr/ADR-VENDORLIB-0007-exchange-a-library-while-running.md)
+- [ADR-VENDORLIB-0008: Relaunch from any directory](docs/adr/ADR-VENDORLIB-0008-relaunch-from-any-directory.md)

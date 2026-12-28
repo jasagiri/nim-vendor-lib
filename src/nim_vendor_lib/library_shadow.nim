@@ -25,6 +25,8 @@ when not defined(windows):
 const
   searchVariable* = when defined(macosx): "DYLD_LIBRARY_PATH" else: "LD_LIBRARY_PATH"
     ## The loader's search variable that is looked in before a program's own search path.
+  fallbackVariable* = "DYLD_FALLBACK_LIBRARY_PATH"
+    ## Where macOS dyld looks last, when a library is not at its own path (ADR-VENDORLIB-0008).
   relaunchMarker* = "NIM_VENDOR_LIB_RELAUNCHED"
     ## Set across the relaunch so that a program that is still shadowed stops instead of relaunching again.
 
@@ -33,6 +35,7 @@ type
     ## What `relaunchWithoutShadowing` found when it returned. A relaunch that
     ## succeeds does not return.
     dropped*: seq[string]  ## Directories of the search variable that shadow a vendored library.
+                           ## On macOS they are looked in last from then on, see `relaunchWithoutShadowing`.
     error*: string         ## When not empty: why the program was not started again with `dropped` removed.
 
   ForeignImage* = object
@@ -80,17 +83,32 @@ proc shadowingFile*(path, searchPath: string): string {.raises: [].} =
 proc shadowingFile*(path: string): string {.raises: [].} =
   ## The file the loader of this platform would load in place of `path`, from
   ## the search variable of this process, or "". Only macOS dyld looks in its
-  ## variable before a path with a slash.
+  ## variable before a path with a slash; when there is no file at `path`, it
+  ## goes on to look in `fallbackVariable`.
   when defined(macosx):
-    shadowingFile(path, getEnv(searchVariable))
+    result = shadowingFile(path, getEnv(searchVariable))
+    if result.len == 0 and not fileExists(path):
+      result = shadowingFile(path, getEnv(fallbackVariable))
   else:
     ""
 
+proc besideProgram(dir: string): string {.raises: [].} =
+  ## A relative `dir` as seen from the program's own directory, where the
+  ## rpath of `addVendorRpath` looks; "" for an absolute one.
+  if isAbsolute(dir): "" else: getAppDir() / dir
+
 proc vendorFiles(vendorDirs: openArray[string]): tuple[files: seq[string], error: string] {.raises: [].} =
   ## The files (and links to files) directly in the vendor directories. A
+  ## relative one is looked up in the working directory, as `dlopen` does, and
+  ## beside the program, as its rpath does (ADR-VENDORLIB-0008). A
   ## directory that does not exist holds nothing to shadow (a machine may lack
   ## an optional library, ADR-VENDORLIB-0004); one that cannot be read is an error.
+  var places: seq[string]
   for dir in vendorDirs:
+    places.add dir
+    let beside = besideProgram(dir)
+    if beside.len > 0: places.add beside
+  for dir in places:
     if not dirExists(dir): continue
     try:
       for entry in walkDir(dir, checkDir = true):
@@ -120,10 +138,24 @@ proc withoutShadowing*(searchPath: string, vendorDirs: openArray[string]):
     else: kept.add dir
   result.kept = kept.join(":")
 
+proc mayFallBack(vendorDirs: openArray[string]): bool {.raises: [].} =
+  ## dyld answers a path that does not open with a file of that name from
+  ## `fallbackVariable`. A vendor directory that is only beside the program
+  ## does not open as `./vendor/lib` from here, so the dropped directories would
+  ## be back for exactly the libraries they were dropped for.
+  for dir in vendorDirs:
+    let beside = besideProgram(dir)
+    if beside.len > 0 and dirExists(beside) and not dirExists(dir): return false
+  true
+
 proc relaunchWithoutShadowing*(vendorDirs: openArray[string]): Relaunch {.raises: [].} =
   ## Starts this program again, with the same arguments and process id, without
   ## the directories of the search variable that shadow a library in
-  ## `vendorDirs`; the other directories stay. Call it first in `main`, before
+  ## `vendorDirs`; the other directories stay. On macOS the
+  ## dropped ones move to `fallbackVariable`: what only they hold is still found
+  ## by its name, after the vendored libraries. They do not move when a relative
+  ## vendor directory is beside the program but not in the working directory
+  ## (ADR-VENDORLIB-0008). Call it first in `main`, before
   ## any vendored library is opened. Returns when nothing shadows (`dropped`
   ## empty) or when it could not start the program again (`error`). Does
   ## nothing on Windows or Android. Android's application process and
@@ -150,6 +182,10 @@ proc relaunchWithoutShadowing*(vendorDirs: openArray[string]): Relaunch {.raises
     try:
       if kept.len == 0: delEnv(searchVariable)
       else: putEnv(searchVariable, kept)
+      when defined(macosx):
+        if mayFallBack(vendorDirs):
+          let last = getEnv(fallbackVariable)
+          putEnv(fallbackVariable, dropped.join(":") & (if last.len > 0: ":" & last else: ""))
       putEnv(relaunchMarker, "1")
       exe = getAppFilename()
     except OSError as e:

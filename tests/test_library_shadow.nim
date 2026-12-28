@@ -29,13 +29,13 @@ proc buildProgram(name, source: string): string =
     " -o:" & quoteShell(result) & " " & quoteShell(file))
   doAssert code == 0, output
 
-proc run(program: string, args: openArray[string], searchPath: string): string =
+proc run(program: string, args: openArray[string], searchPath: string, workingDir = ""): string =
   ## The program's output, started with the loader's search variable set to searchPath ("" unsets it).
   let env = newStringTable(modeCaseSensitive)
   for k, v in envPairs():
     if k != searchVariable: env[k] = v
   if searchPath.len > 0: env[searchVariable] = searchPath
-  let p = startProcess(program, args = args, env = env, options = {poStdErrToStdOut})
+  let p = startProcess(program, workingDir = workingDir, args = args, env = env, options = {poStdErrToStdOut})
   result = p.outputStream.readAll().strip
   p.close()
 
@@ -81,6 +81,26 @@ if paramCount() >= 1:
 let found = foreignVendorImages(["""" & vendor & """"])
 echo "which=", which(), " error=", found.error, " both=", foreignVendorImages(["""" & brew & """", """" & vendor & """"]).images.len
 for f in found.images: echo "foreign ", f.expected, " ", f.loaded
+""")
+
+# An installed program: libfoo is in vendor/lib beside it, and both the link and the
+# relaunch name that directory relative to the program.
+let app = work / "app"
+buildLibrary(app / "vendor" / "lib", 1)
+let installedProbe = buildProgram("app" / "installedprobe", """
+import std/dynlib
+import nim_vendor_lib
+{.passL: "-L" & """" & app & """/vendor/lib -lfoo".}
+addVendorRpath("vendor/lib")
+proc which(): cint {.importc, cdecl.}
+let r = relaunchWithoutShadowing(["vendor/lib"])
+if r.error.len > 0:
+  echo "relaunch-error ", r.error
+  quit 2
+const ext = when defined(macosx): ".dylib" else: ".so"
+echo "which=", which(), " foreign=", foreignVendorImages(["vendor/lib"]).images.len,
+  " bar=", loadLib("libbar" & ext) != nil,
+  " vendored=", loadLib("./vendor/lib/libfoo" & ext) != nil
 """)
 
 suite "ADR-VENDORLIB-0006: a package manager's library directory does not replace a vendored library":
@@ -157,3 +177,32 @@ suite "ADR-VENDORLIB-0006: a package manager's library directory does not replac
   test "Given a program linked with the vendored libfoo and a shadowing search path, When it relaunches first, Then it calls the vendored library":
     # SPEC: ADR-VENDORLIB-0006#3
     check run(linkedProbe, ["relaunch"], brew & ":" & other) == "which=1 error= both=0"
+
+suite "ADR-VENDORLIB-0008: the relaunch works from any directory and leaves the other libraries of a dropped one":
+  copyFile(vendorLib, brew / ("libbar" & libExt))   # any library will do: only its name matters
+  let elsewhere = work / "elsewhere"
+  createDir(elsewhere)
+
+  test "Given a program started from another directory, When it names its vendor directory relative to itself, Then it calls the vendored library":
+    # SPEC: ADR-VENDORLIB-0008#1
+    check run(installedProbe, [], brew, workingDir = elsewhere).startsWith("which=1 foreign=0 ")
+
+  test "Given a dropped directory that holds another library, When the program asks for that one by its name, Then it is found":
+    # SPEC: ADR-VENDORLIB-0008#2
+    when defined(macosx):
+      check run(installedProbe, [], brew, workingDir = app) == "which=1 foreign=0 bar=true vendored=true"
+
+  test "Given a vendor directory that is not in the working directory, When a vendored path does not open, Then the dropped directory does not answer in its place":
+    # SPEC: ADR-VENDORLIB-0008#3
+    when defined(macosx):
+      check run(installedProbe, [], brew, workingDir = elsewhere) == "which=1 foreign=0 bar=false vendored=false"
+
+  test "Given DYLD_FALLBACK_LIBRARY_PATH holding a libfoo, When a vendored path that does not exist is checked, Then that file is named":
+    # SPEC: ADR-VENDORLIB-0008#4
+    when defined(macosx):
+      let before = getEnv("DYLD_FALLBACK_LIBRARY_PATH")
+      putEnv("DYLD_FALLBACK_LIBRARY_PATH", brew)
+      check shadowingFile(work / "absent" / ("libfoo" & libExt)) == brewLib
+      check shadowingFile(vendorLib) == ""
+      if before.len == 0: delEnv("DYLD_FALLBACK_LIBRARY_PATH")
+      else: putEnv("DYLD_FALLBACK_LIBRARY_PATH", before)

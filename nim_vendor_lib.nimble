@@ -1,5 +1,5 @@
 # Package
-version       = "0.1.0"
+version       = "0.2.0"
 author        = "jasagiri"
 description   = "Vendor dynamic library path resolution for Nim FFI"
 license       = "MIT"
