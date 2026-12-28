@@ -117,4 +117,4 @@ A・B・C・D を採る。新しいモジュール `nim_vendor_lib/library_shado
 | `-dyld_env` で `DYLD_LIBRARY_PATH` を埋め込む | 止まる | 止まる | 環境の変数が先に使われる |
 
 - 背景の libllama の実物の写しでも、libllama と、それが使う 6 つのライブラリの名前を変えると、`DYLD_LIBRARY_PATH=/opt/homebrew/lib` のもとで 7 つとも vendor のものが読まれた [測った]。確かめたのは起動と初期化までで、推論は走らせていない。
-- 名前を変える道具は、まだ無い。手順は README に書いた。
+- 名前を変える道具は ADR-VENDORLIB-0009 が決める。

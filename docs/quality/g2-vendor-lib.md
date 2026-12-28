@@ -58,3 +58,29 @@ ADR-VENDORLIB-0008 で足した所 (`besideProgram`・`mayFallBack`・`shadowing
 | 152:13 | `putEnv(relaunchMarker, "1")` を消す | 許容 (到達不能) | 起動し直した先でもまだ隠されているときの、2 度目を止める防御。起動し直す前に変数から外すので、テストでは起こせない。印が残らないことは 140 行の変異 (殺した) で確かめている |
 | 162:24 | `deallocCStringArray(argv)` を消す | 許容 (到達不能) | `execv` が失敗したときだけ走る |
 | 208:23 | `expected.len > 0` → `> 1` | 許容 (等価) | `expected` はファイルのパスで、1 文字より長い |
+
+## unique_names.nim (ADR-VENDORLIB-0009)
+
+- E テスト: `tests/test_unique_names.nim`
+- 設定: `tests/mutation/unique_names.json` (`nim-muter run --config tests/mutation/unique_names.json`)
+- 測定環境: macOS 27.2.1 arm64, Nim 2.4.4, nim-muter 0.2.27
+- 測定日: 2026-12-28
+
+| 測定 | killed | survived | compileError |
+|---|---|---|---|
+| 実装直後 (全 107 件) | 71 | 27 | 9 |
+| 試験を足し、要らない 2 行を消した後 (生き残りのあった 14 行の 31 件だけ) | 27 | 3 | 1 |
+
+最初の測定で、`@loader_path` の rpath を足す処理を消しても試験が通っていた。rpath の無いプログラムから開く試験を足した。
+
+生き残りは次のとおり。行番号は 2 回目の測定のもの。
+
+| 位置 | 変異 | 判定 | 理由 |
+|---|---|---|---|
+| 82、142 | `checkDir = true` → `false` | 許容 | 読めないフォルダは空に見え、82 は「.dylib が無い」、142 は後の `moveDir` で失敗する |
+| 139 | `fileExists or symlinkExists` → `and` | 許容 | ふつうのファイルなら、後の `moveDir` が失敗して元のファイルは残る |
+| 177、152 | `len > 0` → `len > 1`・`>= 0` | 許容 | 1 文字の誤りの文や道は無い。空の道の `removeDir` は何もしない |
+| 39 | `p.close()` を消す | 許容 | 短いコマンドで、すぐ終わる |
+| 49 | 走査の始まりと終わり | 許容 | 名前は `lib` で始まり、点の次の文字は範囲の中にある |
+| 67 | `at > 0` の境界と `and` | 許容 | otool の行は、どちらの条件も一緒に成り立つ |
+| 154 | 片付けの失敗を書き足す処理を消す | 許容 | 自分で作ったフォルダを消せない場面を作れない |

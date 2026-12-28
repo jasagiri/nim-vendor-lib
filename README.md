@@ -129,18 +129,22 @@ proc main() =
 main()
 ```
 
-- Or give the vendored file a name nobody else uses. dyld looks in `DYLD_LIBRARY_PATH` for the
-  file name, so nothing shadows it, with `-lfoo-myapp` as with `vendorDynlib("foo-myapp")`, and
-  no relaunch is needed:
+- Or give the vendored files names nobody else uses. dyld looks in `DYLD_LIBRARY_PATH` for the
+  file name, so nothing shadows them and no relaunch is needed:
 
 ```bash
-cp vendor/lib/libfoo.dylib vendor/lib/libfoo-myapp.dylib
-install_name_tool -id @rpath/libfoo-myapp.dylib vendor/lib/libfoo-myapp.dylib
-codesign -f -s - vendor/lib/libfoo-myapp.dylib   # the edit invalidates the signature
+nim r nim-vendor-lib/src/nim_vendor_lib/unique_names.nim vendor/lib vendor/unique myapp
+# libfoo.dylib -> libfoo-myapp.dylib
+# libfoo.1.dylib -> libfoo-myapp.1.dylib
 ```
 
-  A vendored library it depends on needs the same, and
-  `install_name_tool -change <old> <new>` in each library that refers to it.
+  Then link with `-Lvendor/unique -lfoo-myapp` and `addVendorRpath("vendor/unique")`, or name
+  `vendorDynlib("foo-myapp", vendorDir = "vendor/unique")`. The copies refer to each other by the
+  new names, so a library's own dependencies are covered. What is needed but not vendored is
+  listed. A library that opens another by a fixed name with `dlopen` still uses the old name.
+  Only the vendored files are protected: a library of macOS itself (libpng, libtiff) is still
+  replaced by one of its name in `DYLD_LIBRARY_PATH`. The signatures are ad hoc: sign again to distribute. A build script can call
+  `uniqueVendorNames` of `nim_vendor_lib/unique_names` instead. See ADR-VENDORLIB-0009.
 
 On Linux, `addVendorRpath` writes `DT_RPATH` (`--disable-new-dtags`), which ld.so
 looks in before `LD_LIBRARY_PATH`. See ADR-VENDORLIB-0006.
@@ -244,3 +248,4 @@ There is no paid support. We are considering commercial support and are open to 
 - [ADR-VENDORLIB-0006: A package manager's search path does not hide a vendored library](docs/adr/ADR-VENDORLIB-0006-package-manager-search-path.md)
 - [ADR-VENDORLIB-0007: Exchange a library while the program runs](docs/adr/ADR-VENDORLIB-0007-exchange-a-library-while-running.md)
 - [ADR-VENDORLIB-0008: Relaunch from any directory](docs/adr/ADR-VENDORLIB-0008-relaunch-from-any-directory.md)
+- [ADR-VENDORLIB-0009: File names nobody else uses](docs/adr/ADR-VENDORLIB-0009-names-nobody-else-uses.md)
