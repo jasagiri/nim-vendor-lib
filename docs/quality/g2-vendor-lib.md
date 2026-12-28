@@ -84,3 +84,15 @@ ADR-VENDORLIB-0008 で足した所 (`besideProgram`・`mayFallBack`・`shadowing
 | 49 | 走査の始まりと終わり | 許容 | 名前は `lib` で始まり、点の次の文字は範囲の中にある |
 | 67 | `at > 0` の境界と `and` | 許容 | otool の行は、どちらの条件も一緒に成り立つ |
 | 154 | 片付けの失敗を書き足す処理を消す | 許容 | 自分で作ったフォルダを消せない場面を作れない |
+
+作り直しの判断 (印と一覧) を足した後に、その行だけを測った (51 件、2026-12-28)。killed 35、survived 8、時間切れ 1、compileError 7。時間切れは、ファイルの一覧を空にする変異で `shasum` が標準入力を待つもの (元のコードでは、一覧が空なら先に止まる)。
+
+生き残り 8 件のうち 1 件は、リンクの行き先を印に足す処理を消すものだった。中身の照合で足りるので、処理のほうを消した。残りは、上の表と同じ `checkDir`・`fileExists or symlinkExists`・`partial.len` の 5 件と、`return ""` を既定値 (同じ空の文字列) にする 2 件で、どれも許容。その後に足した「一覧のファイルが揃っているか」の確かめは、試験だけで変異は測っていない。
+
+## link_vendored.nim (ADR-VENDORLIB-0009)
+
+- E テスト: `tests/test_link_vendored.nim`
+- 設定: `tests/mutation/link_vendored.json`
+- 測定環境と測定日: unique_names.nim と同じ
+
+13 件のうち killed 2、survived 3、runError 2 (試験がコンパイルに失敗して例外で終わったもので、見つけたのと同じ)、compileError 6。生き残りの 1 件は、vendor に無いライブラリの知らせを消すもので、試験を足した。残り 2 件は、上へたどる繰り返しの終わりの条件で、根のフォルダの確かめが先に止めるので許容。

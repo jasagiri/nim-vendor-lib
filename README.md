@@ -132,16 +132,28 @@ main()
 - Or give the vendored files names nobody else uses. dyld looks in `DYLD_LIBRARY_PATH` for the
   file name, so nothing shadows them and no relaunch is needed:
 
+```nim
+import nim_vendor_lib
+# instead of {.passL: "-Lvendor/lib -lfoo".} and addVendorRpath("vendor/lib")
+linkVendored("vendor/lib", "myapp", ["foo"])
+```
+
+  While compiling for macOS this copies the libraries to `vendor/lib-myapp` as
+  `libfoo-myapp.dylib` and links those; it copies again when the libraries changed. Ship that
+  directory, and leave it out of version control. Elsewhere it links `vendor/lib` as it is.
+  `vendor/lib` is looked for from the calling file upwards.
+
+  For `{.dynlib.}` run the step yourself and name
+  `vendorDynlib("foo-myapp", vendorDir = "vendor/lib-myapp")`:
+
 ```bash
-nim r nim-vendor-lib/src/nim_vendor_lib/unique_names.nim vendor/lib vendor/unique myapp
+nim r nim-vendor-lib/src/nim_vendor_lib/unique_names.nim vendor/lib vendor/lib-myapp myapp
 # libfoo.dylib -> libfoo-myapp.dylib
 # libfoo.1.dylib -> libfoo-myapp.1.dylib
 ```
 
-  Then link with `-Lvendor/unique -lfoo-myapp` and `addVendorRpath("vendor/unique")`, or name
-  `vendorDynlib("foo-myapp", vendorDir = "vendor/unique")`. The copies refer to each other by the
-  new names, so a library's own dependencies are covered. What is needed but not vendored is
-  listed. A library that opens another by a fixed name with `dlopen` still uses the old name.
+  The copies refer to each other by the new names, so a library's own dependencies are
+  covered. What is needed but not vendored is listed. A library that opens another by a fixed name with `dlopen` still uses the old name.
   Only the vendored files are protected: a library of macOS itself (libpng, libtiff) is still
   replaced by one of its name in `DYLD_LIBRARY_PATH`. The signatures are ad hoc: sign again to distribute. A build script can call
   `uniqueVendorNames` of `nim_vendor_lib/unique_names` instead. See ADR-VENDORLIB-0009.

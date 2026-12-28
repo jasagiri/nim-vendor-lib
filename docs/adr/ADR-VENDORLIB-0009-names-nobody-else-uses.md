@@ -2,7 +2,7 @@
 **ADR ID**: ADR-VENDORLIB-0009
 
 ## Status
-Accepted (2026-12-28、jasagiri の指示「libllamaをシステム的に解決する方法を模索してください」と、名前を変える道具を作る提案への承認「つくってください」による。形は AI が決めた)
+Accepted (2026-12-28、jasagiri の指示「libllamaをシステム的に解決する方法を模索してください」と、名前を変える道具を作る提案への承認「つくってください」、「新しい呼び出し方は自動で処理できる様にはなりませんか」への提案 (`linkVendored`) の承認「良い」による。形は AI が決めた)
 
 ## Date
 2026-12-28
@@ -22,6 +22,7 @@ macOS の dyld は、`DYLD_LIBRARY_PATH` の各フォルダで、結んだライ
 - 元のフォルダを変えない。途中で失敗したら、出力のフォルダを残さない。
 - vendor の外を指す参照が残るなら、それを言う。
 - このパッケージに依存を足さない。
+- 使う側は、道具を走らせることも、変わった名前を書くことも要らない。ライブラリを組み直したら、次のコンパイルで反映される。
 
 ### 選択肢
 
@@ -49,16 +50,21 @@ macOS の dyld は、`DYLD_LIBRARY_PATH` の各フォルダで、結んだライ
 
 A を採る。モジュール `nim_vendor_lib/unique_names` に `uniqueVendorNames(source, destination, suffix)` を置く。同じファイルを `nim r` で走らせると、コマンドとして働く。`bin` にはしない。入れる人の全員が、使わない実行ファイルを組むことになるから。`nim_vendor_lib` からは export しない。プログラムの中でなく、組む前に使うものだから。
 
+使う側には、`-L` と `-l` の代わりに書く `linkVendored(dir, suffix, names)` を `nim_vendor_lib` から出す。コンパイル時に道具を走らせ、新しい名前で結ぶ。
+
 ## 規則
 
 1. **(MUST)** `source` の直下の `.dylib` のそれぞれを、名前の版の番号 (無ければ拡張子) の前に `-<suffix>` を足して `destination` に置く。フォルダの中を指すリンクは、新しい名前を指すリンクにする。フォルダの外を指すリンクは、中身を写す。
 2. **(MUST)** 置いたライブラリの install name と、互いへの参照を、新しい名前の `@rpath/<名前>` に書き換える。互いを参照するものには、同じフォルダで見つかるように `@loader_path` の rpath を足し、ad hoc で署名し直す。その結果、探す変数のフォルダに元と同じ名前のものがあっても、直接・間接とも vendor のものが読まれる。
 3. **(MUST)** `source` に無く、`/usr/lib` と `/System` の下でもないものへの参照は、書き換えずに `outside` で返す。`.dylib` でないファイルは写さず、`skipped` で返す。
-4. **(MUST)** `source` は変えない。`destination` が空でなければ何もせず `error` を返す。途中で失敗したら `destination` を作らず `error` を返す。
+4. **(MUST)** `source` は変えない。`destination` には、元のファイルと `suffix` から作った印と、置いた名前の一覧を `.unique_names` に残す。印が今の `source` と合い、一覧のファイルが揃っていれば、何も書かず `upToDate` を返す。合わなければ作り直して置き換える。印の無い空でないフォルダと、一覧に無いものが混ざったフォルダは、触らずに `error` を返す。途中で失敗したら、前の `destination` をそのまま残す。
 5. **(MUST)** `suffix` は英数字・`_`・`-` だけ。それ以外と空は `error`。macOS でなければ `error`。
 6. **(MUST)** コマンドの引数は `<source> <destination> <suffix>` の 3 つ (どれも T1) だけで、オプションは `--help` のほかに無い。できたら 0、できなければ 1、使い方の誤りは 2 で終わる (`nim r` は 0 でないものをどれも 1 にして返す)。
 
-E テストは `tests/test_unique_names.nim`。
+7. **(MUST)** macOS の `linkVendored(dir, suffix, names)` は、コンパイルのたびに 4 を `dir` から `<dir>-<suffix>` へ行い、`names` のそれぞれを新しい名前で結ぶ。できなければコンパイルを止め、理由を出す。ほかの OS では `dir` のものを元の名前で結ぶ。相対の `dir` は、呼んだファイルのフォルダから上へたどり、最初に見つかったものにする。コンパイルの途中では作業フォルダを知る方法が無く、上へたどれば、ほかのパッケージから取り込まれても同じフォルダを指す。
+8. **(MUST)** `linkVendored` は、相対の `dir` なら `addVendorRpath` と同じ rpath を足す。絶対パスなら足さない (その機械のパスを実行ファイルに書かない)。呼ぶ側が `linkedVendorDir(dir, suffix)` を `addVendorRpath` に渡す。
+
+E テストは `tests/test_unique_names.nim` (1〜6) と `tests/test_link_vendored.nim` (7・8)。
 
 ## 決めないこと
 
@@ -74,6 +80,9 @@ E テストは `tests/test_unique_names.nim`。
 
 ## Consequences
 
-- 結ぶ側は、名前を 1 度だけ `-l<名>-<suffix>` か `vendorDynlib("<名>-<suffix>")` に変える。起動し直しは要らなくなる。
+- 結ぶ側は、`-L` と `-l` を 1 度だけ `linkVendored` に変える。`{.dynlib.}` なら `vendorDynlib("<名>-<suffix>")` に変え、道具は自分で走らせる。起動し直しは要らなくなる。
+- 配る物には、`<dir>-<suffix>` を入れる。
+- `linkVendored` のあるモジュールは、コンパイルのたびにライブラリの全部を読んで印を比べる。
+- 同じ `destination` を 2 つのコンパイルが同時に作り直すと、片方が失敗しうる。走らせ直せば直る。
 - ライブラリの見出しに空きが無いと、`install_name_tool` が断り、`error` にその文が入る。ライブラリを `-headerpad_max_install_names` で組み直す。
 - コマンドの段は help に手で書いた。社内の段付けの部品は公開されておらず、依存に足せない。

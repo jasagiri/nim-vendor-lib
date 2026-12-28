@@ -29,11 +29,15 @@ type
     renamed*: seq[RenamedLibrary]     ## Every library and link, by its old name.
     outside*: seq[OutsideReference]
     skipped*: seq[string]             ## Entries that are not a `.dylib` file; they were not copied.
-    error*: string                    ## When not empty: why there is no destination directory.
+    upToDate*: bool                   ## The destination was made from these files before; nothing was written.
+    error*: string                    ## When not empty: why nothing was written.
 
   RenameError = object of CatchableError
 
-const extension = ".dylib"
+const
+  extension = ".dylib"
+  stampName = ".unique_names"
+    ## In the destination: its first line identifies what it was made from, the others are the files it was given.
 
 proc tool(command: string, args: openArray[string]): string =
   ## The output of a developer tool; raises with it when the tool fails.
@@ -78,17 +82,43 @@ proc looksBesideItself(library: string): bool =
 proc ofSystem(reference: string): bool =
   reference.startsWith("/usr/lib/") or reference.startsWith("/System/")
 
-proc rename(source, target, suffix: string, answer: var UniqueNames) =
-  ## Fills the empty directory `target`.
-  var entries: seq[tuple[name: string, isLink: bool]]
+type Entry = tuple[name: string, isLink: bool]
+
+proc libraryEntries(source: string): tuple[libraries: seq[Entry], others: seq[string]] =
   for kind, name in walkDir(source, relative = true, checkDir = true):
-    if name.endsWith(extension) and fileExists(source / name): entries.add (name, kind == pcLinkToFile)
-    else: answer.skipped.add name
-  entries.sort
-  answer.skipped.sort
-  if entries.len == 0:
+    if name.endsWith(extension) and fileExists(source / name): result.libraries.add (name, kind == pcLinkToFile)
+    else: result.others.add name
+  result.libraries.sort
+  result.others.sort
+  if result.libraries.len == 0:
     raise newException(RenameError, "no " & extension & " file in " & source)
 
+proc identity(source, suffix: string, entries: seq[Entry]): string =
+  ## The same for the same file names, contents and suffix.
+  var files: seq[string]
+  for (name, _) in entries: files.add source / name
+  # The digest is of the digests of the files, which shasum prints with their names.
+  let digests = tool("shasum", @["-a", "256"] & files).strip.splitLines
+  for i, line in digests: result.add line.splitWhitespace[0] & " " & entries[i].name & "/"
+  result = "1 " & suffix & " " & result.replace("\n", "?")
+
+proc madeFrom(destination: string): string =
+  ## The identity `destination` was made from; "" when it is missing, empty or no longer whole.
+  ## Raises when it holds anything this module did not put there.
+  if fileExists(destination) or symlinkExists(destination):
+    raise newException(RenameError, destination & " exists and is not a directory")
+  if not dirExists(destination): return ""
+  var lines = @[""]
+  if fileExists(destination / stampName): lines = readFile(destination / stampName).splitLines
+  for entry in walkDir(destination, relative = true, checkDir = true):
+    if entry.path != stampName and entry.path notin lines[1 .. ^1]:
+      raise newException(RenameError, destination & " holds something this did not make: " & entry.path)
+  for name in lines[1 .. ^1]:
+    if not fileExists(destination / name): return ""
+  lines[0]
+
+proc rename(source, target, suffix: string, entries: seq[Entry], answer: var UniqueNames) =
+  ## Fills the empty directory `target`.
   var names: Table[string, string]   # by the file name others refer to
   for (name, _) in entries:
     names[name] = withSuffix(name, suffix)
@@ -128,7 +158,9 @@ proc rename(source, target, suffix: string, answer: var UniqueNames) =
 proc uniqueVendorNames*(source, destination, suffix: string): UniqueNames {.raises: [].} =
   ## Copies the libraries directly in `source` to the new directory
   ## `destination` as `lib<name>-<suffix>`, with their versions and links, and
-  ## makes them refer to each other by those names. `source` stays as it is.
+  ## makes them refer to each other by those names. `source` stays as it is. A
+  ## `destination` made before is replaced if the libraries changed, and one that
+  ## holds anything else is an error.
   ## A library that opens another by a name of its own (`dlopen`) still uses the
   ## old name. The signatures are ad hoc: sign again to distribute.
   when not defined(macosx):
@@ -138,17 +170,20 @@ proc uniqueVendorNames*(source, destination, suffix: string): UniqueNames {.rais
     try:
       if suffix.len == 0 or not suffix.allCharsInSet(Letters + Digits + {'_', '-'}):
         raise newException(RenameError, "the suffix is not made of letters, digits, '_' and '-': '" & suffix & "'")
-      if fileExists(destination) or symlinkExists(destination):
-        raise newException(RenameError, destination & " exists and is not a directory")
-      if dirExists(destination):
-        for entry in walkDir(destination, checkDir = true):
-          raise newException(RenameError, destination & " is not empty: " & entry.path)
+      let (entries, others) = libraryEntries(source)
+      let wanted = identity(source, suffix, entries)
+      if madeFrom(destination) == wanted: return UniqueNames(upToDate: true)
+      result.skipped = others
       let parent = parentDir(absolutePath(destination))
       createDir(parent)
       partial = createTempDir(".unique_names_", "", parent)
-      rename(source, partial, suffix, result)
+      rename(source, partial, suffix, entries, result)
+      var stamp = wanted
+      for r in result.renamed: stamp.add "\n" & r.name
+      writeFile(partial / stampName, stamp)
       setFilePermissions(partial, getFilePermissions(source))
-      moveDir(partial, destination)   # takes the place of an empty directory
+      if dirExists(destination): removeDir(destination)   # only what this module made, as seen above
+      moveDir(partial, destination)
     except CatchableError as e:
       result = UniqueNames(error: e.msg)
       if partial.len > 0:
@@ -159,10 +194,11 @@ when isMainModule:
   const usage = """
 usage: unique_names <source> <destination> <suffix>
 
-Copies the .dylib files of <source> to the new directory <destination> as
+Copies the .dylib files of <source> to the directory <destination> as
 lib<name>-<suffix>.dylib and makes them refer to each other by those names, so
 that no library in DYLD_LIBRARY_PATH is loaded in their place. Then link with
--L<destination> -l<name>-<suffix>. macOS only.
+-L<destination> -l<name>-<suffix>. Run again, it writes only if they changed; a
+directory it did not make is left alone. macOS only.
 
   --help    this text; there is nothing more under --help=all
 
@@ -179,6 +215,7 @@ exit code: 0 done, 1 not done (nothing was written), 2 called wrongly"""
     if answer.error.len > 0:
       stderr.writeLine "error: " & answer.error
       return 1
+    if answer.upToDate: echo "up to date: ", args[1]
     for r in answer.renamed: echo r.old, " -> ", r.name
     for s in answer.skipped: echo "not copied: ", s
     for o in answer.outside: echo "not vendored: ", o.library, " needs ", o.reference

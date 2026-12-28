@@ -1,0 +1,25 @@
+{
+  "sources": [
+    "src/nim_vendor_lib/link_vendored.nim"
+  ],
+  "testCommand": "export NIMTEST_ABORT_ON_ERROR=1; nim c -r --hints:off --warnings:off tests/test_link_vendored.nim",
+  "mutators": [
+    "AOR",
+    "ROR",
+    "LOR",
+    "BLR",
+    "SDL",
+    "RVR",
+    "LBR",
+    "CVR"
+  ],
+  "parallelism": 1,
+  "timeoutMs": 0,
+  "minScore": 0,
+  "reports": [
+    "console",
+    "json"
+  ],
+  "outputDir": ".nim-muter/link_vendored",
+  "incremental": false
+}

@@ -22,7 +22,7 @@ proc run(program: string, args: openArray[string] = [], searchPath = ""): tuple[
   p.close()
 
 proc entries(dir: string): seq[string] =
-  toSeq(walkDir(dir, relative = true)).mapIt(it.path).sorted
+  toSeq(walkDir(dir, relative = true)).mapIt(it.path).filterIt(it != ".unique_names").sorted
 
 when defined(macosx):
   let vendor = work / "vendor"
@@ -154,6 +154,48 @@ echo newer()
       check uniqueVendorNames(vendor, vendor, "myapp").error.len > 0
       check sh("cat vendor/*.dylib | shasum") == before
 
+    test "Given a destination it made, When renamed again, Then it is written only if the libraries or the suffix changed":
+      # SPEC: ADR-VENDORLIB-0009#4
+      let changing = work / "changing"
+      let made = work / "made"
+      createDir(changing)
+      copyFile(vendor / "libdep.1.2.0.dylib", changing / "libdep.1.dylib")
+      createSymlink("libdep.1.dylib", changing / "libdep.dylib")
+      let first = uniqueVendorNames(changing, made, "myapp")
+      check first.error == "" and not first.upToDate and first.renamed.len == 2
+      let inode = getFileInfo(made).id
+      check uniqueVendorNames(changing, made, "myapp") == UniqueNames(upToDate: true)
+      check getFileInfo(made).id == inode
+      removeFile(made / "libdep-myapp.1.dylib")
+      check not uniqueVendorNames(changing, made, "myapp").upToDate   # made whole again
+      check entries(made) == @["libdep-myapp.1.dylib", "libdep-myapp.dylib"]
+      copyFile(stale / "libdep.1.dylib", changing / "libdep.1.dylib")
+      check not uniqueVendorNames(changing, made, "myapp").upToDate
+      check "_depnew" notin sh("nm -gU made/libdep-myapp.1.dylib")
+      removeFile(changing / "libdep.dylib")               # one link less
+      check uniqueVendorNames(changing, made, "myapp").error == ""
+      check entries(made) == @["libdep-myapp.1.dylib"]
+      check uniqueVendorNames(changing, made, "other").error == ""
+      check entries(made) == @["libdep-other.1.dylib"]
+
+    test "Given a destination it made that somebody added a file to, or a library that cannot be renamed, When the libraries changed, Then the destination stays":
+      # SPEC: ADR-VENDORLIB-0009#4
+      let changing = work / "changing2"
+      let made = work / "made2"
+      createDir(changing)
+      copyFile(vendor / "libdep.1.2.0.dylib", changing / "libdep.dylib")
+      check uniqueVendorNames(changing, made, "myapp").error == ""
+      let bytes = readFile(made / "libdep-myapp.dylib")
+      writeFile(changing / "libdep.dylib", "text")
+      check "libdep.dylib" in uniqueVendorNames(changing, made, "myapp").error
+      check readFile(made / "libdep-myapp.dylib") == bytes
+      copyFile(stale / "libdep.1.dylib", changing / "libdep.dylib")
+      writeFile(made / "mine", "added")
+      check "mine" in uniqueVendorNames(changing, made, "myapp").error
+      check readFile(made / "libdep-myapp.dylib") == bytes
+      check readFile(made / "mine") == "added"
+      check not entries(work).anyIt(it.startsWith(".unique_names_"))
+
     test "Given a destination that is a file, When renamed, Then it stays, and an empty directory or a new one in a new directory is filled":
       # SPEC: ADR-VENDORLIB-0009#4
       writeFile(work / "afile", "mine")
@@ -194,8 +236,10 @@ echo newer()
       check fileExists(work / "commanded" / "libfoo-myapp.dylib")
       check "not copied: notes.txt" in done.output
       let again = run(command, ["vendor", "commanded", "myapp"])
-      check again.code == 1
-      check "commanded is not empty" in again.output
+      check again == (output: "up to date: commanded", code: 0)
+      let full = run(command, ["vendor", "full", "myapp"])
+      check full.code == 1
+      check "full" in full.output and "keep" in full.output
       check run(command, ["alone", "alone3", "myapp"]).output.contains("@rpath/libdep.1.dylib")
       for wrong in [newSeq[string](), @["vendor", "x"], @["vendor", "x", "y", "z"], @["--force", "x", "y"], @["vendor", "-x", "y"]]:
         let refused = run(command, wrong)
